@@ -491,12 +491,12 @@
     @endif
 
     {{-- ============ PERINGATAN KONDISI DARURAT ============ --}}
-    @if($darurat)
+    @if($darurat || !empty($detail['penanda_darurat']))
         <div class="dp-alert" role="alert">
             <span class="dp-alert-icon">{!! $svg('peringatan') !!}</span>
             <div class="dp-alert-text">
-                <strong>Konseli menyatakan sedang dalam kondisi darurat</strong>
-                <span>Hubungi konseli sesegera mungkin, tidak perlu menunggu proses verifikasi selesai.</span>
+                <strong>{{ $darurat ? 'Konseli memenuhi indikator kondisi darurat' : 'Penanda keselamatan perlu diperhatikan' }}</strong>
+                <span>{{ $darurat ? 'Jawaban kedua pertanyaan keselamatan adalah Ya. Hubungi konseli sesegera mungkin.' : 'Pertanyaan pertama dijawab Ya, tetapi belum memenuhi dua indikator darurat. Perhatikan saat pemeriksaan pengajuan.' }}</span>
             </div>
             <a href="{{ $wa($detail['telepon']) }}" target="_blank" rel="noopener" class="dp-alert-btn">
                 {!! $svg('wa') !!} Hubungi lewat WhatsApp
@@ -746,8 +746,36 @@
                         <dd><span class="dp-tag {{ $darurat ? 'is-danger' : '' }}">{{ $darurat ? 'Ya' : 'Tidak' }}</span></dd>
                     </div>
                     @endif
+                    @if(($detail['darurat_p1'] ?? null) === 'ya')
+                    <div><dt>Pertanyaan keselamatan 1</dt><dd>{{ $detail['darurat_p1'] === 'ya' ? 'Ya' : 'Tidak' }}</dd></div>
+                    @endif
+                    @if(($detail['darurat_p2'] ?? null) === 'ya')
+                    <div><dt>Pertanyaan keselamatan 2</dt><dd>{{ $detail['darurat_p2'] === 'ya' ? 'Ya' : 'Tidak' }}</dd></div>
+                    @endif
                 </dl>
             </div>
+
+            @if(($detail['darurat_p1'] ?? null) === 'ya' || ($detail['darurat_p2'] ?? null) === 'ya')
+            <div class="admin-card" style="border:1px solid #F1D2D2;background:#FFF9F9;">
+                <h3 class="dp-title" style="color:#8F3434;">Jawaban pertanyaan keselamatan</h3>
+                <div style="display:grid;gap:14px;margin-top:14px;">
+                    @if(($detail['darurat_p1'] ?? null) === 'ya')
+                    <div style="padding:12px 14px;border-left:3px solid #C75B5B;background:#fff;border-radius:8px;line-height:1.55;">
+                        <strong>Pertanyaan 1</strong>
+                        <div>Dalam seminggu terakhir, apakah kamu punya pikiran untuk menyakiti dirimu sendiri atau orang lain?</div>
+                        <b style="color:#A33A35;">Jawaban: Ya</b>
+                    </div>
+                    @endif
+                    @if(($detail['darurat_p2'] ?? null) === 'ya')
+                    <div style="padding:12px 14px;border-left:3px solid #C75B5B;background:#fff;border-radius:8px;line-height:1.55;">
+                        <strong>Pertanyaan 2</strong>
+                        <div>Apakah kamu punya rencana, atau sudah pernah mencoba melakukannya dalam seminggu terakhir?</div>
+                        <b style="color:#A33A35;">Jawaban: Ya</b>
+                    </div>
+                    @endif
+                </div>
+            </div>
+            @endif
 
             <div class="admin-card" style="border:1px solid #DCE8DF;background:linear-gradient(180deg,#F7FBF8 0%,#fff 100%);">
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;">

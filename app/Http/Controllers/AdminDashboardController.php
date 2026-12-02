@@ -69,7 +69,8 @@ class AdminDashboardController extends Controller
         // ditampilkan sebagai peringatan aktif di dashboard. Pengajuan tetap
         // berada di Pengajuan Masuk sampai Admin memverifikasi status utamanya.
         $pengajuanDarurat = Pengajuan::with('konseli')->latest()->get()->filter(function ($item) {
-            return in_array(data_get($item->data, 'kondisi_darurat'), ['ya', 'mendesak', 'darurat'], true)
+            return data_get($item->data, 'darurat_p1') === 'ya'
+                && data_get($item->data, 'darurat_p2') === 'ya'
                 && data_get($item->data, 'darurat_status') !== 'ditangani';
         });
         $kasusMendesakJumlah = $pengajuanDarurat->count();

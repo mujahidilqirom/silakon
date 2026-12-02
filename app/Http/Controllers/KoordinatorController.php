@@ -225,7 +225,7 @@ class KoordinatorController extends Controller
             $sesi=$jadwalDashboard->filter(fn($j)=>$j->created_at && $j->created_at->isSameMonth($d) && $j->status === 'selesai')->count();
             return ['bulan'=>$d->translatedFormat('M'),'konseli'=>$konseli,'sesi'=>$sesi];
         })->all();
-        $daruratItems=$allPengajuan->filter(fn($p)=>in_array($p->data['kondisi_darurat'] ?? '',['ya','mendesak','darurat'])); $handled=$daruratItems->filter(fn($p)=>($p->data['darurat_status'] ?? '')==='ditangani')->count();
+        $daruratItems=$allPengajuan->filter(fn($p)=>($p->data['darurat_p1'] ?? null)==='ya' && ($p->data['darurat_p2'] ?? null)==='ya'); $handled=$daruratItems->filter(fn($p)=>($p->data['darurat_status'] ?? '')==='ditangani')->count();
         $darurat=[['nilai'=>$daruratItems->count(),'label'=>'Total Darurat','warna'=>'#F59E0B'],['nilai'=>$handled,'label'=>'Sudah Ditangani','warna'=>'#6E8F60'],['nilai'=>$daruratItems->count()-$handled,'label'=>'Belum Ditangani','warna'=>'#EF4444'],['nilai'=>'-','label'=>'Rata-rata Penanganan','warna'=>'#1B2432']];
         $tiketMacet=$allPengajuan->whereNotIn('status',['selesai','ditolak','dibatalkan'])->sortBy('created_at')->take(3)->map(fn($p)=>['kode'=>$p->kode_pengajuan,'ket'=>'Status '.str_replace('_',' ',$p->status).' · '.optional($p->created_at)->diffForHumans()])->values()->all();
         $konselor=User::where('role','konselor')->where('is_active',true)->get()->map(fn($u)=>['nama'=>$u->name,'aktif'=>JadwalKonseling::where('konselor_id',$u->id)->whereNotIn('status',['selesai','dibatalkan'])->count(),'selesai'=>JadwalKonseling::where('konselor_id',$u->id)->where('status','selesai')->count()])->all();
@@ -352,7 +352,7 @@ class KoordinatorController extends Controller
 
     public function kasus(): View
     {
-        $kasus = Pengajuan::with('konseli')->whereIn('data->kondisi_darurat', ['ya','mendesak','darurat'])->latest()->get()->map(function ($p) {
+        $kasus = Pengajuan::with('konseli')->latest()->get()->filter(fn ($p) => data_get($p->data, 'darurat_p1') === 'ya' && data_get($p->data, 'darurat_p2') === 'ya')->map(function ($p) {
             $d = $p->data ?? []; return ['nama'=>$p->konseli?->nama ?? ($d['nama'] ?? 'Konseli'), 'kode'=>$p->kode_pengajuan,
                 'peran'=>ucwords(str_replace('_',' ', $p->konseli?->jenis_konseli ?? ($d['jenis_konseli'] ?? 'Konseli'))),
                 'kategori'=>$d['kategori_masalah'] ?? ($d['kategori'] ?? 'Konseling'), 'waktu'=>optional($p->created_at)->diffForHumans(),

@@ -823,7 +823,7 @@ class AdminPendaftaranController extends Controller
      */
     public function kasusMendesak()
     {
-        $kasus = Pengajuan::with('konseli')->get()->filter(fn ($p) => in_array(data_get($p->data, 'kondisi_darurat'), ['ya','mendesak','darurat'], true))->map(function ($p) {
+        $kasus = Pengajuan::with('konseli')->get()->filter(fn ($p) => data_get($p->data, 'darurat_p1') === 'ya' && data_get($p->data, 'darurat_p2') === 'ya')->map(function ($p) {
             $d = $p->data ?: []; $ditangani = data_get($d, 'darurat_status') === 'ditangani';
             $telepon = preg_replace('/\D+/', '', (string) ($p->konseli?->telepon ?? ''));
          $kategori = ucfirst((string) ($p->prioritas ?: data_get($d, 'prioritas', 'Belum dihitung')));
@@ -1931,6 +1931,9 @@ class AdminPendaftaranController extends Controller
             'prioritas' => $record->prioritas ?: 'Belum dihitung',
             'darurat' => $d['kondisi_darurat'] ?? 'tidak',
             'darurat_digunakan' => array_key_exists('kondisi_darurat', $d),
+            'darurat_p1' => $d['darurat_p1'] ?? null,
+            'darurat_p2' => $d['darurat_p2'] ?? null,
+            'penanda_darurat' => ($d['darurat_p1'] ?? null) === 'ya' && ($d['darurat_p2'] ?? null) !== 'ya',
             'email' => $record->email,
             'telepon' => $kontakUtama,
             'subjek_konseling' => $type === 'wali_mahasiswa' ? ($d['wali_subjek_konseling'] ?? 'wali') : null,

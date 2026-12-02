@@ -106,6 +106,7 @@ class PengajuanController extends Controller
         if ($waliMahasiswa) {
             $data = $request->except(['_token', 'verification_code', 'consent', 'who5']);
             $data['who5_jawaban'] = [];
+            if (($data['darurat_p1'] ?? null) !== 'ya') unset($data['darurat_p2']);
             $data['wali_verifikasi_email'] = $targetEmail;
             $token = Str::random(64);
             VerifikasiWaliPengajuan::create([
@@ -143,10 +144,12 @@ class PengajuanController extends Controller
 
         $who5Jawaban = array_values((array) $request->input('who5', []));
         $prioritasService = app(PrioritasKonselingService::class);
-        $darurat = $request->input('kondisi_darurat') === 'ya';
+        $darurat = $this->isDarurat($request->input('darurat_p1'), $request->input('darurat_p2'));
         $prioritas = $prioritasService->hitung($who5Jawaban, now(), $darurat);
         $data = $request->except(['_token', 'verification_code', 'consent', 'who5']);
         $data['who5_jawaban'] = $who5Jawaban;
+        $data['kondisi_darurat'] = $darurat ? 'ya' : 'tidak';
+        if (($data['darurat_p1'] ?? null) !== 'ya') unset($data['darurat_p2']);
         // Field lama tetap disimpan sebagai kompatibilitas data/view, tetapi
         // nilainya sekarang berasal dari WHO-5, bukan pilihan manual konseli.
 
@@ -213,7 +216,7 @@ class PengajuanController extends Controller
             return $pengajuan;
         });
 
-        if (in_array(strtolower((string) ($data['kondisi_darurat'] ?? '')), ['ya', 'mendesak', 'darurat', 'keadaan darurat'], true)) {
+        if ($darurat) {
             app(TelegramNotifier::class)->roles(['admin', 'koordinator'],
                 "🚨 Pengajuan mendesak baru di SILAKON\n\n".
                 "Kode: {$pengajuan->kode_pengajuan}\n".
@@ -257,8 +260,11 @@ class PengajuanController extends Controller
         ]);
 
         $data = (array) $pending->data;
+        if (($data['darurat_p1'] ?? null) !== 'ya') unset($data['darurat_p2']);
         $data['who5_jawaban'] = array_values($validated['who5']);
-        $prioritas = app(PrioritasKonselingService::class)->hitung($data['who5_jawaban'], now(), ($data['kondisi_darurat'] ?? null) === 'ya');
+        $darurat = $this->isDarurat($data['darurat_p1'] ?? null, $data['darurat_p2'] ?? null);
+        $data['kondisi_darurat'] = $darurat ? 'ya' : 'tidak';
+        $prioritas = app(PrioritasKonselingService::class)->hitung($data['who5_jawaban'], now(), $darurat);
         $active = Pengajuan::where(function ($query) use ($pending, $data) {
             $query->where('email', $pending->email_mahasiswa)->orWhere('nim', $data['wali_mahasiswa_nim'] ?? '');
         })->aktif()->latest()->first();
@@ -269,7 +275,7 @@ class PengajuanController extends Controller
         $pengajuan = $this->persistPengajuan($data, 'wali_mahasiswa', $pending->email_mahasiswa, (string) ($data['wali_mahasiswa_nim'] ?? ''), $prioritas);
         $pending->update(['diselesaikan_at' => now()]);
 
-        if (($data['kondisi_darurat'] ?? null) === 'ya') {
+        if ($darurat) {
             app(TelegramNotifier::class)->roles(['admin', 'koordinator'], "🚨 Pengajuan mendesak baru di SILAKON\n\nKode: {$pengajuan->kode_pengajuan}\nKonseli: ".($data['wali_mahasiswa_nama'] ?? 'Mahasiswa')."\nSegera periksa Pengajuan Mendesak dan antrean pemeriksaan.");
         }
 
@@ -317,8 +323,8 @@ class PengajuanController extends Controller
             // Pilihan manual lama dipertahankan untuk kompatibilitas data lama,
             // tetapi tidak lagi wajib/ditampilkan pada formulir baru.
             'tingkat_kerentanan' => ['nullable', 'string', 'max:30'],
-            'kondisi_darurat' => ['required', 'in:ya,tidak'],
-            'konfirmasi_darurat' => ['accepted_if:kondisi_darurat,ya'],
+            'darurat_p1' => ['required', 'in:ya,tidak'],
+            'darurat_p2' => ['required_if:darurat_p1,ya', 'nullable', 'in:ya,tidak'],
             'deskripsi_masalah' => ['required', 'string', 'max:5000'],
             'lingkup_hambatan' => ['required', 'array', 'min:1'],
             'lingkup_hambatan.*' => ['string', 'max:100'],
@@ -348,6 +354,11 @@ class PengajuanController extends Controller
         }
 
         validator($request->all(), $rules)->validate();
+    }
+
+    private function isDarurat(?string $p1, ?string $p2): bool
+    {
+        return $p1 === 'ya' && $p2 === 'ya';
     }
 
     private function identity(Request $request, string $type): array

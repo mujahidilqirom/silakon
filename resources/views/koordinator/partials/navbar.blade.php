@@ -8,7 +8,7 @@
     $user = auth()->user(); $namaPengguna = $user?->name ?? 'Koordinator LPPP';
     $peranPengguna = 'Koordinator';
     $inisial = strtoupper(mb_substr($peranPengguna, 0, 1));
-    $notifDarurat = \App\Models\Pengajuan::whereIn('data->kondisi_darurat', ['ya','mendesak','darurat'])->where(function($q){$q->whereNull('data->darurat_status')->orWhere('data->darurat_status','!=','ditangani');})->count();
+    $notifDarurat = \App\Models\Pengajuan::where('data->darurat_p1', 'ya')->where('data->darurat_p2', 'ya')->where(function($q){$q->whereNull('data->darurat_status')->orWhere('data->darurat_status','!=','ditangani');})->count();
     $notifTiket = \App\Models\Pengajuan::where('status', \App\Models\Pengajuan::STATUS_MENUNGGU_PEMERIKSAAN)->count();
 @endphp
 

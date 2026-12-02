@@ -42,10 +42,6 @@
         ['value' => 'daring', 'title' => 'Daring', 'desc' => 'Melalui panggilan video terjadwal.'],
     ];
 
-    $kondisiDarurat = [
-        ['value' => 'ya', 'title' => 'Ya', 'desc' => 'Saya sedang dalam kondisi darurat.'],
-        ['value' => 'tidak', 'title' => 'Tidak', 'desc' => 'Saya tidak dalam kondisi darurat.'],
-    ];
 
     $lingkupHambatan = [
         'Motivasi', 'Stres kuliah', 'Depresi', 'Harga diri/kepercayaan diri',
@@ -721,30 +717,22 @@
                         </div>
 
                         <div class="konseling-field full" data-darurat-section>
-                            <label>Apakah Anda dalam kondisi darurat? <span class="konseling-required">*</span></label>
-                            <div class="konseling-options">
-                                @foreach($kondisiDarurat as $opsi)
-                                    <label class="konseling-option-card">
-                                        <input class="konseling-control" type="radio" name="kondisi_darurat" value="{{ $opsi['value'] }}" @if($loop->first) required @endif>
-                                        <span>
-                                            <strong>{{ $opsi['title'] }}</strong>
-                                            <span>{{ $opsi['desc'] }}</span>
-                                        </span>
-                                    </label>
-                                @endforeach
+                            <label>Pemeriksaan kondisi keselamatan <span class="konseling-required">*</span></label>
+                            <p class="konseling-hint">Jawaban ini membantu Admin menentukan apakah pengajuan membutuhkan penanganan segera.</p>
+                            <div class="konseling-field full">
+                                <label>Dalam seminggu terakhir, apakah kamu punya pikiran untuk menyakiti dirimu sendiri atau orang lain? <span class="konseling-required">*</span></label>
+                                <div class="konseling-options">
+                                    <label class="konseling-option-card"><input class="konseling-control" type="radio" name="darurat_p1" value="ya" required><span><strong>Ya</strong></span></label>
+                                    <label class="konseling-option-card"><input class="konseling-control" type="radio" name="darurat_p1" value="tidak"><span><strong>Tidak</strong></span></label>
+                                </div>
                             </div>
-                            <div class="konseling-error">Pilih salah satu: ya atau tidak.</div>
-                            <label class="konseling-check konseling-darurat-confirm" data-darurat-confirm-wrap hidden>
-                                <input class="konseling-control" type="checkbox" name="konfirmasi_darurat" value="1" data-darurat-confirm>
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M12 3 20 6v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-3Z"/>
-                                    <path d="m8.5 12 2.3 2.3 4.8-5"/>
-                                </svg>
-                                <span class="konseling-emergency-copy">
-                                    <strong>Konfirmasi kondisi darurat</strong>
-                                    <span>Saya memastikan kondisi ini benar-benar membutuhkan penanganan segera dan bukan sekadar preferensi jadwal.</span>
-                                </span>
-                            </label>
+                            <div class="konseling-field full" data-darurat-p2 hidden>
+                                <label>Apakah kamu punya rencana, atau sudah pernah mencoba melakukannya dalam seminggu terakhir? <span class="konseling-required">*</span></label>
+                                <div class="konseling-options">
+                                    <label class="konseling-option-card"><input class="konseling-control" type="radio" name="darurat_p2" value="ya"><span><strong>Ya</strong></span></label>
+                                    <label class="konseling-option-card"><input class="konseling-control" type="radio" name="darurat_p2" value="tidak"><span><strong>Tidak</strong></span></label>
+                                </div>
+                            </div>
                             <div class="konseling-callout is-danger" data-darurat-alert role="alert" hidden>
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>
                                 <div><strong>Jika Anda benar-benar dalam kondisi darurat,</strong> segera hubungi Admin LP3 melalui <a href="https://wa.me/{{ $waAdminLayanan }}?text={{ rawurlencode('Halo Admin SILAKON, saya membutuhkan penanganan konseling segera.') }}" target="_blank" rel="noopener">WhatsApp Admin</a> atau layanan darurat tambahan <a href="https://wa.me/{{ $waDaruratLayanan }}" target="_blank" rel="noopener">{{ $waDaruratLayanan }}</a>. Pengajuan tetap masuk ke antrean, tetapi akan ditandai untuk pemeriksaan segera.</div>
@@ -1127,13 +1115,15 @@
             const name = document.querySelector('[data-file-name]');
             if (name) name.textContent = e.target.files[0] ? e.target.files[0].name : 'Belum ada file dipilih';
         }
-        if (e.target.matches('[name="kondisi_darurat"]') && daruratAlert) {
-            daruratAlert.hidden = e.target.value !== 'ya';
-            const confirmWrap = form.querySelector('[data-darurat-confirm-wrap]');
-            const confirmInput = form.querySelector('[data-darurat-confirm]');
-            const isEmergency = e.target.value === 'ya';
-            if (confirmWrap) confirmWrap.hidden = !isEmergency;
-            if (confirmInput) { confirmInput.required = isEmergency; if (!isEmergency) confirmInput.checked = false; }
+        if (e.target.matches('[name="darurat_p1"], [name="darurat_p2"]')) {
+            const p1 = form.querySelector('[name="darurat_p1"]:checked')?.value;
+            const p2Wrap = form.querySelector('[data-darurat-p2]');
+            const p2Inputs = form.querySelectorAll('[name="darurat_p2"]');
+            const p1Ya = p1 === 'ya';
+            if (p2Wrap) p2Wrap.hidden = !p1Ya;
+            p2Inputs.forEach(input => { input.required = p1Ya; if (!p1Ya) input.checked = false; });
+            const p2 = form.querySelector('[name="darurat_p2"]:checked')?.value;
+            if (daruratAlert) daruratAlert.hidden = !p1Ya;
         }
         if (e.target.matches('[name="lingkup_hambatan[]"]')) {
             const other = form.querySelector('[data-other-obstacle]');

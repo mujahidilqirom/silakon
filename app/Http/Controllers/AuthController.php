@@ -104,7 +104,16 @@ class AuthController extends Controller
 
     public function resetForm(Request $request)
     {
-        return view('auth.reset-password', ['token' => $request->route('token'), 'email' => $request->query('email')]);
+        $email = (string) $request->query('email');
+        $user = \App\Models\User::where('email', $email)->first();
+        $token = (string) $request->route('token');
+        if (!$user || !$token || !Password::broker()->tokenExists($user, $token)) {
+            return redirect()->route('password.request')->withErrors([
+                'email' => 'Tautan reset password tidak valid atau sudah kedaluwarsa.',
+            ]);
+        }
+
+        return view('auth.reset-password', ['token' => $token, 'email' => $email]);
     }
 
     public function resetPassword(Request $request): RedirectResponse
