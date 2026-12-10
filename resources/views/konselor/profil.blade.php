@@ -2,7 +2,7 @@
     SILAKON — Profil Saya (Konselor)
     Simpan sebagai: resources/views/konselor/profil.blade.php
 
-    Data ($profil, $telegram, $notifikasi) dikirim dari ProfilController (session dummy).
+    Data profil dan koneksi Telegram dikirim dari ProfilController.
 --}}
 @extends('layouts.konselor')
 
@@ -146,7 +146,9 @@
         @endif
     </div>
 
-    {{-- ============ PENGATURAN NOTIFIKASI ============ --}}
+    {{-- Pengaturan notifikasi dihapus karena pengiriman notifikasi sistem
+         tidak menggunakan toggle preferensi per kanal. --}}
+    @if(false)
     <div class="kartu pf-kartu">
         <div class="pf-kartu-judul">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
@@ -203,49 +205,9 @@
             </div>
         @endunless
     </div>
+    @endif
 
 </div>
-
-<script>
-    (function () {
-        var tabel = document.getElementById('pfTabelNotifikasi');
-        if (!tabel) return;
-
-        var metaCsrf = document.querySelector('meta[name="csrf-token"]');
-        var csrfToken = metaCsrf ? metaCsrf.content : '{{ csrf_token() }}';
-        var urlNotifikasi = "{{ route('konselor.profil.notifikasi') }}";
-
-        tabel.addEventListener('change', function (e) {
-            var input = e.target;
-            if (input.tagName !== 'INPUT' || !input.dataset.jenis) return;
-
-            var jenis = input.dataset.jenis;
-            var kanal = input.dataset.kanal;
-            var aktif = input.checked;
-
-            fetch(urlNotifikasi, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken,
-                    'Accept': 'application/json',
-                },
-                body: JSON.stringify({ jenis: jenis, kanal: kanal, aktif: aktif }),
-            })
-                .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
-                .then(function (hasil) {
-                    if (!hasil.ok) {
-                        input.checked = !aktif; // batalkan kalau ditolak server
-                        alert(hasil.data.pesan || 'Gagal menyimpan pengaturan notifikasi.');
-                    }
-                })
-                .catch(function () {
-                    input.checked = !aktif;
-                    alert('Terjadi kesalahan jaringan. Coba lagi.');
-                });
-        });
-    })();
-</script>
 
 <style>
     .pf-halaman { display: flex; flex-direction: column; gap: 20px; }

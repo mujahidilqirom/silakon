@@ -6,7 +6,7 @@
     Route::get('/admin/profil', [AdminDashboardController::class, 'profil'])
         ->name('admin.profil');
 
-    Profil, password, preferensi notifikasi, dan jam operasional tersimpan melalui backend.
+    Profil, password, dan jam operasional tersimpan melalui backend.
 --}}
 @extends('layouts.admin')
 
@@ -179,32 +179,6 @@
                 <input class="pf-input" type="password" id="pfPassKonfirmasi" name="password_baru_confirmation" placeholder="••••••••" autocomplete="new-password" minlength="8" required>
             </div>
             <button type="submit" class="pf-btn pf-btn-outline">Ubah Password</button>
-        </form>
-    </section>
-
-    {{-- Pengaturan Notifikasi --}}
-    <section class="pf-card">
-        <h2 class="pf-title">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
-            Pengaturan Notifikasi
-        </h2>
-
-        <form class="pf-notif-list pf-notif-wrap" action="{{ route('admin.profil.preferensi') }}" method="POST">
-            @csrf
-            @foreach($notifikasi as $n)
-                <div class="pf-notif">
-                    <div>
-                        <p class="pf-notif-judul">{{ $n['judul'] }}</p>
-                        <p class="pf-notif-desk">{{ $n['deskripsi'] }}</p>
-                    </div>
-                    <label class="pf-switch" title="{{ $n['judul'] }}">
-                        <input type="checkbox" name="notif_{{ $n['key'] }}" {{ $n['aktif'] ? 'checked' : '' }}
-                               >
-                        <span></span>
-                    </label>
-                </div>
-            @endforeach
-            <button type="submit" class="pf-btn pf-btn-outline">Simpan Pengaturan Notifikasi</button>
         </form>
     </section>
 

@@ -161,12 +161,6 @@ class AdminDashboardController extends Controller
 
         $prefix = 'admin_' . ($user?->id ?? 0) . '_';
         $setting = fn (string $key, string $fallback) => Setting::where('key', $prefix . $key)->value('value') ?? $fallback;
-        $notifikasi = [
-            ['key' => 'email',    'judul' => 'Notifikasi Email',    'deskripsi' => 'Terima email untuk setiap pengajuan baru',                 'aktif' => $setting('notif_email', '1') === '1'],
-            ['key' => 'whatsapp', 'judul' => 'Notifikasi WhatsApp', 'deskripsi' => 'Notifikasi melalui WhatsApp Business',                     'aktif' => $setting('notif_whatsapp', '1') === '1'],
-            ['key' => 'antrian',  'judul' => 'Antrian Otomatis',    'deskripsi' => 'Otomatis masukkan pengajuan ke antrian setelah diverifikasi', 'aktif' => $setting('notif_antrian', '0') === '1'],
-        ];
-
         $jamOperasional = [
             ['key' => 'senin-kamis', 'hari' => 'Senin – Kamis', 'tutup' => false, 'buka' => $setting('jam_senin-kamis_buka', '08:00'), 'tutup_jam' => $setting('jam_senin-kamis_tutup', '16:00')],
             ['key' => 'jumat',       'hari' => 'Jumat',         'tutup' => false, 'buka' => $setting('jam_jumat_buka', '08:00'), 'tutup_jam' => $setting('jam_jumat_tutup', '11:00')],
@@ -184,7 +178,6 @@ class AdminDashboardController extends Controller
         return view('admin.profil', [
             'menuAktif'      => 'profil',
             'profil'         => $profil,
-            'notifikasi'     => $notifikasi,
             'jamOperasional' => $jamOperasional,
             'infoSistem'     => $infoSistem,
         ]);

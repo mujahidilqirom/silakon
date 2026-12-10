@@ -176,12 +176,6 @@
                 <span class="k-peran-badge" style="background:{{ $aktifBadge['bg'] }}; color:{{ $aktifBadge['warna'] }}">{{ $profil['peran_aktif'] }}</span>
             </div>
         </div>
-        <div>
-            <h4>Catatan</h4>
-            <div class="k-peran-note">
-                Gunakan tombol <b>Ganti Peran</b> di header untuk beralih antara peran Admin, Konselor, dan Koordinator. Setiap peran memiliki akses menu yang berbeda.
-            </div>
-        </div>
     </div>
 </div>
 

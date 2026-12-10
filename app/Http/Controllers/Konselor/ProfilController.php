@@ -31,11 +31,10 @@ class ProfilController extends Controller
     {
         $u = Auth::user();
         $profil = ['nama'=>$u->name, 'email'=>$u->email, 'no_hp'=>$u->phone ?? '', 'spesialisasi'=>'Konselor', 'bio'=>'', 'status'=>$u->is_active ? 'Aktif' : 'Nonaktif', 'kasus_aktif'=>JadwalKonseling::where('konselor_id',$u->id)->whereIn('status',['terjadwal','berlangsung'])->count(), 'inisial'=>collect(explode(' ', $u->name))->map(fn($p)=>mb_substr($p,0,1))->take(2)->implode('')];
-        return view('konselor.profil', ['profil'=>$profil,'telegram'=>$this->telegramSemua(),'notifikasi'=>$this->notifikasiSemua(),'tanggalHariIni'=>now()->translatedFormat('l, d F Y')]);
+        return view('konselor.profil', ['profil'=>$profil,'telegram'=>$this->telegramSemua(),'tanggalHariIni'=>now()->translatedFormat('l, d F Y')]);
         return view('konselor.profil', [
             'profil'         => $this->profilSemua(),
             'telegram'       => $this->telegramSemua(),
-            'notifikasi'     => $this->notifikasiSemua(),
             'tanggalHariIni' => 'Rabu, 23 September 2026',
         ]);
     }

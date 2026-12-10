@@ -1704,7 +1704,7 @@ class KoordinatorController extends Controller
         $pengguna = trim((string) $request->query('pengguna', ''));
         $dari     = $request->query('dari', '');
         $sampai   = $request->query('sampai', '');
-        $halaman  = max(1, (int) $request->query('halaman', 1));
+        $halaman  = max(1, (int) $request->query('halaman', $request->query('page', 1)));
         $perHalaman = (int) $request->query('per_halaman', 10);
         if (! in_array($perHalaman, [10, 25, 50], true)) {
             $perHalaman = 10;
@@ -1719,7 +1719,7 @@ class KoordinatorController extends Controller
         if($pengguna!=='') $query->whereHas('user',fn($q)=>$q->where('name','like','%'.$pengguna.'%'));
         if($dari!=='') $query->whereDate('created_at','>=',$dari);
         if($sampai!=='') $query->whereDate('created_at','<=',$sampai);
-        $paginator=$query->paginate($perHalaman)->withQueryString();
+        $paginator=$query->paginate($perHalaman, ['*'], 'halaman', $halaman)->withQueryString();
         $logs=$paginator->getCollection()->map(fn($l)=>['waktu'=>$l->created_at->toDateTimeString(),'pengguna'=>$l->user?->name ?? 'Sistem','role'=>ucfirst($l->user?->role ?? '-'),'aksi'=>$l->action,'detail'=>$l->detail,'ip'=>$l->ip_address,'badge'=>$this->aksiBadge($l->action)]);
         return view('koordinator.log-aktivitas',['logs'=>$logs,'opsiAksi'=>$opsiAksi,'perHalaman'=>$perHalaman,'filter'=>['aksi'=>$aksi,'pengguna'=>$pengguna,'dari'=>$dari,'sampai'=>$sampai],'halaman'=>$paginator->currentPage(),'totalHalaman'=>$paginator->lastPage(),'total'=>$paginator->total(),'awal'=>$paginator->firstItem()??0,'akhir'=>$paginator->lastItem()??0]);
 
