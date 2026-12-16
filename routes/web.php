@@ -152,6 +152,10 @@ Route::prefix('admin')->middleware(['auth', 'role:admin'])->group(function () {
         ->name('admin.data-konseli.ekspor');
     Route::put('/data-konseli/{id}', [AdminPendaftaranController::class, 'perbaruiKonseli'])
         ->whereNumber('id')->name('admin.data-konseli.update');
+    Route::post('/data-konseli/gabung', [AdminPendaftaranController::class, 'gabungKonseli'])
+        ->name('admin.data-konseli.merge');
+    Route::post('/data-konseli/duplikat/abaikan', [AdminPendaftaranController::class, 'abaikanDuplikatKonseli'])
+        ->name('admin.data-konseli.duplicate-ignore');
     
     Route::get('/konseling-kelompok', [AdminPendaftaranController::class, 'konselingKelompok'])    
         ->name('admin.konseling-kelompok');

@@ -11,6 +11,7 @@ use App\Models\PesertaKonselingKelompok;
 use App\Models\SelfHelp;
 use App\Models\Konseli;
 use App\Models\ActivityLog;
+use App\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -991,7 +992,28 @@ class AdminPendaftaranController extends Controller
                 'detail'=>$detail,
                 'edit'=>['id'=>$k->id,'nama'=>$k->nama,'email'=>$k->email,'nim'=>$k->nim,'telepon'=>$k->telepon,'data'=>$k->data ?? []]];
         });
-        return view('admin.data-konseli', ['menuAktif'=>'data-konseli','konseli'=>$konseli->values(),'duplikatProfil'=>collect(),'totalPerluKonfirmasi'=>0,'totalData'=>$konseli->count(),'halamanAktif'=>1,'totalHalaman'=>1]);
+        $konseli = $konseli->values();
+        $ringkas = $konseli->keyBy('id');
+        $normal = fn ($value) => preg_replace('/[^a-z0-9]/', '', strtolower((string) $value));
+        $dikecualikan = json_decode((string) Setting::where('key', 'duplikat_konseli_dikecualikan')->value('value'), true) ?: [];
+        $pasangan = [];
+        $daftar = $rows->values();
+        for ($i = 0; $i < $daftar->count(); $i++) {
+            for ($j = $i + 1; $j < $daftar->count(); $j++) {
+                $a = $daftar[$i]; $b = $daftar[$j];
+                $kunci = min($a->id, $b->id) . ':' . max($a->id, $b->id);
+                if (in_array($kunci, $dikecualikan, true)) continue;
+                $nimSama = $a->nim && $b->nim && $normal($a->nim) === $normal($b->nim);
+                $teleponSama = $a->telepon && $b->telepon && $normal($a->telepon) === $normal($b->telepon);
+                similar_text($normal($a->nama), $normal($b->nama), $kemiripan);
+                if (! $nimSama && ! $teleponSama && $kemiripan < 85) continue;
+                $utama = $ringkas->get($a->id); $kandidat = $ringkas->get($b->id);
+                if (! $utama || ! $kandidat) continue;
+                $pasangan[] = ['kunci' => $kunci, 'utama' => [...$utama, 'id' => $a->id], 'kandidat' => [...$kandidat, 'id' => $b->id]];
+            }
+        }
+        $duplikatProfil = collect($pasangan);
+        return view('admin.data-konseli', ['menuAktif'=>'data-konseli','konseli'=>$konseli,'duplikatProfil'=>$duplikatProfil,'totalPerluKonfirmasi'=>$duplikatProfil->count(),'totalData'=>$konseli->count(),'halamanAktif'=>1,'totalHalaman'=>1]);
 
         $konseli = collect([
             ['nama' => 'Andi Setiawan',        'jenis' => 'Mahasiswa', 'email' => 'andi.s@students.unnes.ac.id',  'total_tiket' => 3, 'tiket_aktif' => 1, 'terakhir_daftar' => '12 Agu 2025', 'status' => 'Terverifikasi',        'status_key' => 'terverifikasi',        'status_tone' => 'hijau'],
@@ -1061,6 +1083,89 @@ class AdminPendaftaranController extends Controller
 
         $this->audit('Perbarui data konseli', 'Memperbarui profil ' . $konseli->nama);
         return redirect()->route('admin.data-konseli')->with('sukses', 'Data konseli berhasil diperbarui.');
+    }
+
+    /** Gabungkan profil duplikat dan pindahkan seluruh data terkait ke profil utama. */
+    public function gabungKonseli(Request $request)
+    {
+        $data = $request->validate([
+            'profil_utama_id' => ['required', 'integer', 'exists:konseli,id'],
+            'profil_gabung_id' => ['required', 'integer', 'exists:konseli,id', 'different:profil_utama_id'],
+        ]);
+
+        DB::transaction(function () use ($data) {
+            $utama = Konseli::whereKey($data['profil_utama_id'])->lockForUpdate()->firstOrFail();
+            $duplikat = Konseli::whereKey($data['profil_gabung_id'])->lockForUpdate()->firstOrFail();
+
+            // Gabungkan data tambahan tanpa menimpa identitas utama.
+            $dataUtama = (array) ($utama->data ?? []);
+            $dataDuplikat = (array) ($duplikat->data ?? []);
+            $riwayat = (array) ($dataUtama['_riwayat_pengajuan'] ?? []);
+            unset($dataUtama['_riwayat_pengajuan'], $dataDuplikat['_riwayat_pengajuan']);
+            foreach ($dataDuplikat as $kunci => $nilai) {
+                if (! array_key_exists($kunci, $dataUtama) || $dataUtama[$kunci] === null || $dataUtama[$kunci] === '') {
+                    $dataUtama[$kunci] = $nilai;
+                }
+            }
+            $riwayat[] = [
+                'tersimpan_pada' => now()->toIso8601String(),
+                'sumber' => 'Profil digabung oleh Admin',
+                'nama' => $duplikat->nama,
+                'email' => $duplikat->email,
+                'nim' => $duplikat->nim,
+                'telepon' => $duplikat->telepon,
+                'data' => $dataDuplikat,
+            ];
+            $dataUtama['_riwayat_pengajuan'] = $riwayat;
+
+            Pengajuan::where('konseli_id', $duplikat->id)->update(['konseli_id' => $utama->id]);
+            DB::table('self_help_pengerjaan')->where('konseli_id', $duplikat->id)->update(['konseli_id' => $utama->id]);
+
+            // Satu konseli hanya boleh memiliki satu pengajuan yang masih
+            // menunggu pemeriksaan. Jika kedua profil memiliki pengajuan
+            // belum diverifikasi, pertahankan pengajuan paling awal dan
+            // simpan ringkasan pengajuan duplikat di data profil.
+            $menunggu = Pengajuan::where('konseli_id', $utama->id)
+                ->where('status', Pengajuan::STATUS_MENUNGGU_PEMERIKSAAN)
+                ->orderBy('created_at')
+                ->orderBy('id')
+                ->get();
+            if ($menunggu->count() > 1) {
+                $dipertahankan = $menunggu->first();
+                $duplikatMenunggu = $menunggu->skip(1)->map(fn ($p) => [
+                    'kode_pengajuan' => $p->kode_pengajuan,
+                    'digabung_ke' => $dipertahankan->kode_pengajuan,
+                    'tersimpan_pada' => now()->toIso8601String(),
+                ])->values()->all();
+                $dataUtama['_pengajuan_menunggu_digabung'] = array_merge(
+                    (array) ($dataUtama['_pengajuan_menunggu_digabung'] ?? []),
+                    $duplikatMenunggu
+                );
+                Pengajuan::whereIn('id', $menunggu->skip(1)->pluck('id'))->delete();
+            }
+
+            $terakhirMendaftar = collect([$utama->terakhir_mendaftar_at, $duplikat->terakhir_mendaftar_at])
+                ->filter()
+                ->sortBy(fn ($tanggal) => $tanggal->getTimestamp())
+                ->last();
+            $utama->update(['data' => $dataUtama, 'terakhir_mendaftar_at' => $terakhirMendaftar]);
+            $duplikat->delete();
+
+            $this->audit('Gabungkan Profil Konseli', "Profil #{$duplikat->id} digabung ke profil #{$utama->id}");
+        });
+
+        return redirect()->route('admin.data-konseli')->with('sukses', 'Profil duplikat berhasil digabung. Seluruh pengajuan dan riwayat telah dipindahkan.');
+    }
+
+    public function abaikanDuplikatKonseli(Request $request)
+    {
+        $data = $request->validate(['profil_utama_id' => ['required', 'integer'], 'profil_gabung_id' => ['required', 'integer', 'different:profil_utama_id']]);
+        $kunci = min($data['profil_utama_id'], $data['profil_gabung_id']) . ':' . max($data['profil_utama_id'], $data['profil_gabung_id']);
+        $daftar = json_decode((string) Setting::where('key', 'duplikat_konseli_dikecualikan')->value('value'), true) ?: [];
+        if (! in_array($kunci, $daftar, true)) $daftar[] = $kunci;
+        Setting::updateOrCreate(['key' => 'duplikat_konseli_dikecualikan'], ['value' => json_encode($daftar)]);
+        $this->audit('Abaikan Duplikat Konseli', 'Menandai pasangan profil sebagai bukan orang yang sama.');
+        return back()->with('sukses', 'Pasangan profil tidak akan ditampilkan lagi sebagai duplikat.');
     }
 
     /**

@@ -15,7 +15,7 @@
 @section('content')
 
 <style>
-    .dk {
+    .dk, .dk-modal-overlay {
         --dk-primary: #7a9c7c;
         --dk-primary-dark: #4d7a55;
         --dk-ink: #1a2321;
@@ -209,8 +209,9 @@
     }
     .dk-modal-overlay.is-open { display: flex; }
     .dk-modal {
-        width: 100%; max-width: 480px; background: #fff; border-radius: 20px;
+        width: 100%; max-width: 520px; background: #fff; border-radius: 20px;
         padding: 28px; box-shadow: 0 20px 50px rgba(20, 30, 25, .25);
+        max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow-y: auto;
     }
     .dk-modal-head { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 4px; }
     .dk-modal-head h2 { margin: 0; font-size: 18px; font-weight: 700; color: var(--dk-ink); }
@@ -220,16 +221,71 @@
     }
     .dk-modal-close:hover { background: #f2f3f1; color: var(--dk-ink); }
     .dk-modal-close svg { width: 18px; height: 18px; }
-    .dk-modal p.dk-modal-desc { margin: 0 0 22px; font-size: 14px; color: var(--dk-body); line-height: 1.5; }
+    .dk-modal p.dk-modal-desc { margin: 0 0 20px; font-size: 14px; color: var(--dk-body); line-height: 1.5; }
 
-    .dk-field { margin-bottom: 18px; }
-    .dk-field label { display: block; font-size: 14px; font-weight: 600; color: var(--dk-ink); margin-bottom: 8px; }
-    .dk-field .dk-input { border-radius: 10px; }
+    .dk-field { margin-bottom: 6px; }
+    .dk-field label { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 600; color: var(--dk-ink); margin-bottom: 8px; }
+    .dk-field-hint { font-size: 12px; font-weight: 500; color: var(--dk-muted); }
+
+    /* Pencarian profil (combobox) */
+    .dk-pick-box { position: relative; }
+    .dk-pick-box > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 17px; height: 17px; color: var(--dk-muted); pointer-events: none; }
+    .dk-pick-box .dk-input { padding-left: 42px; border-radius: 12px; }
+    .dk-pick-list {
+        list-style: none; margin: 8px 0 0; padding: 6px; max-height: 232px; overflow-y: auto;
+        background: #fff; border: 1px solid var(--dk-line); border-radius: 14px; box-shadow: 0 6px 18px rgba(20, 30, 25, .08);
+    }
+    .dk-pick-list[hidden], .dk-pick-selected[hidden], .dk-merge-sum[hidden] { display: none; }
+    .dk-pick-item {
+        display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 10px; cursor: pointer;
+    }
+    .dk-pick-item.is-active, .dk-pick-item:hover { background: #f2f7f2; }
+    .dk-pick-empty { padding: 16px 10px; text-align: center; font-size: 13px; color: var(--dk-muted); }
+    .dk-avatar {
+        flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+        background: #e3eee4; color: var(--dk-primary-dark); font-size: 13px; font-weight: 700;
+    }
+    .dk-pick-text { min-width: 0; flex: 1; }
+    .dk-pick-name { font-size: 14px; font-weight: 600; color: var(--dk-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dk-pick-mail { font-size: 12.5px; color: var(--dk-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dk-pick-name mark, .dk-pick-mail mark { background: #dcebdc; color: inherit; border-radius: 3px; padding: 0 1px; }
+    .dk-pick-tag { flex: none; font-size: 11.5px; font-weight: 600; color: var(--dk-primary-dark); background: #eef4ee; border-radius: 999px; padding: 3px 9px; }
+
+    .dk-pick-selected {
+        display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+        background: #f6faf6; border: 1px solid #cfe0d0; border-radius: 14px;
+    }
+    .dk-pick-clear {
+        flex: none; border: none; background: transparent; cursor: pointer; color: var(--dk-muted);
+        width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+    }
+    .dk-pick-clear:hover { background: #e9f0e9; color: var(--dk-ink); }
+    .dk-pick-clear svg { width: 16px; height: 16px; }
+
+    /* Penghubung antar dua profil */
+    .dk-merge-link { display: flex; align-items: center; gap: 10px; margin: 10px 0; color: var(--dk-muted); font-size: 12px; font-weight: 600; }
+    .dk-merge-link::before, .dk-merge-link::after { content: ""; flex: 1; height: 1px; background: var(--dk-line); }
+    .dk-merge-swap {
+        display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; cursor: pointer;
+        background: #fff; border: 1px solid var(--dk-line); border-radius: 999px; font: inherit; font-size: 12px; font-weight: 600; color: var(--dk-body);
+    }
+    .dk-merge-swap:hover { border-color: var(--dk-primary); color: var(--dk-ink); }
+    .dk-merge-swap svg { width: 14px; height: 14px; }
+
+    .dk-merge-sum {
+        margin-top: 14px; padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 1.55;
+        background: #f2f7f2; border: 1px solid #d5e4d6; color: var(--dk-ink);
+    }
+    .dk-merge-sum.is-danger { background: #fdecec; border-color: #f4c7c7; color: #8f2323; }
+    .dk-merge-error { margin-top: 12px; font-size: 13px; color: #b42318; }
+    .dk-merge-error[hidden] { display: none; }
 
     .dk-warning {
+        display: flex; gap: 10px; align-items: flex-start;
         background: #fdf3d6; border: 1px solid #f5e4a3; color: #8a5a00;
-        font-size: 13px; line-height: 1.5; border-radius: 12px; padding: 14px 16px; margin-bottom: 22px;
+        font-size: 13px; line-height: 1.5; border-radius: 12px; padding: 14px 16px; margin: 16px 0 22px;
     }
+    .dk-warning svg { flex: none; width: 18px; height: 18px; margin-top: 1px; }
 
     .dk-modal-foot { display: flex; justify-content: flex-end; gap: 12px; }
     .dk-btn-batal, .dk-btn-gabung {
@@ -237,8 +293,13 @@
     }
     .dk-btn-batal { background: #fff; border: 1px solid var(--dk-line); color: var(--dk-ink); }
     .dk-btn-batal:hover { border-color: var(--dk-primary); }
-    .dk-btn-gabung { background: var(--dk-primary-dark); border: 1px solid var(--dk-primary-dark); color: #fff; }
-    .dk-btn-gabung:hover { background: #416a48; }
+    .dk-btn-gabung { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--dk-primary-dark); border: 1px solid var(--dk-primary-dark); color: #fff; }
+    .dk-btn-gabung svg { width: 16px; height: 16px; }
+    .dk-btn-gabung:hover:not(:disabled) { background: #416a48; }
+    .dk-btn-gabung:disabled { background: #c9d3ca; border-color: #c9d3ca; color: #fff; cursor: not-allowed; }
+    .dk-btn-gabung.is-danger { background: #c0392b; border-color: #c0392b; }
+    .dk-btn-gabung.is-danger:hover:not(:disabled) { background: #a93226; }
+    .dk-btn-batal:focus-visible, .dk-btn-gabung:focus-visible { outline: 2px solid var(--dk-primary-dark); outline-offset: 2px; }
 
     /* =====================================================================
        RESPONSIF
@@ -510,8 +571,8 @@
                         </div>
 
                         <div class="dk-konfirmasi-aksi">
-                            <button type="button" class="dk-btn-ya" data-aksi-konfirmasi>Ya, Sama Orang</button>
-                            <button type="button" class="dk-btn-bukan" data-aksi-konfirmasi>Bukan Orang yang Sama</button>
+                            <button type="button" class="dk-btn-ya" data-aksi-konfirmasi="gabung" data-utama-id="{{ $d['utama']['id'] }}" data-kandidat-id="{{ $d['kandidat']['id'] }}">Ya, Sama Orang</button>
+                            <button type="button" class="dk-btn-bukan" data-aksi-konfirmasi="abaikan" data-utama-id="{{ $d['utama']['id'] }}" data-kandidat-id="{{ $d['kandidat']['id'] }}">Bukan Orang yang Sama</button>
                         </div>
                     </div>
                 @endforeach
@@ -538,25 +599,49 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
             </button>
         </div>
-        <p class="dk-modal-desc">Cari dan gabungkan dua profil konseli yang merupakan orang yang sama.</p>
+        <p class="dk-modal-desc">Pilih dua profil konseli yang merupakan orang yang sama. Ketik nama atau email untuk mencari.</p>
 
-        <div class="dk-field">
-            <label for="dk-profil-utama">Profil Utama</label>
-            <input type="search" class="dk-input" id="dk-profil-utama" placeholder="Cari nama konseli..." autocomplete="off">
+        <div class="dk-field" data-picker="utama">
+            <label for="dk-utama-input">Profil Utama <span class="dk-field-hint">Data profil ini dipertahankan</span></label>
+            <div class="dk-pick-box">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+                <input type="text" class="dk-input" id="dk-utama-input" role="combobox" aria-expanded="false" aria-controls="dk-utama-list" aria-autocomplete="list" placeholder="Ketik nama atau email konseli..." autocomplete="off">
+            </div>
+            <ul class="dk-pick-list" id="dk-utama-list" role="listbox" hidden></ul>
+            <div class="dk-pick-selected" hidden></div>
         </div>
 
-        <div class="dk-field">
-            <label for="dk-profil-gabung">Profil yang Akan Digabung</label>
-            <input type="search" class="dk-input" id="dk-profil-gabung" placeholder="Cari nama konseli..." autocomplete="off">
+        <div class="dk-merge-link">
+            <button type="button" class="dk-merge-swap" id="dk-merge-swap" title="Tukar profil utama dan profil duplikat">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 3 4 4-4 4"/><path d="M21 7H8"/><path d="m7 21-4-4 4-4"/><path d="M3 17h13"/></svg>
+                Tukar
+            </button>
         </div>
+
+        <div class="dk-field" data-picker="gabung">
+            <label for="dk-gabung-input">Profil yang Akan Digabung <span class="dk-field-hint">Profil ini dihapus setelah digabung</span></label>
+            <div class="dk-pick-box">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+                <input type="text" class="dk-input" id="dk-gabung-input" role="combobox" aria-expanded="false" aria-controls="dk-gabung-list" aria-autocomplete="list" placeholder="Ketik nama atau email konseli..." autocomplete="off">
+            </div>
+            <ul class="dk-pick-list" id="dk-gabung-list" role="listbox" hidden></ul>
+            <div class="dk-pick-selected" hidden></div>
+        </div>
+
+        <div class="dk-merge-sum" id="dk-merge-sum" hidden></div>
+        <div class="dk-merge-error" id="dk-merge-error" role="alert" hidden></div>
 
         <div class="dk-warning">
-                            Semua pengajuan dari profil yang digabung akan dipindahkan ke profil utama dan profil lama akan dihapus.
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+            <span>Data konseli digabung ke profil utama. Setiap pengajuan tetap dipertahankan sebagai riwayat terpisah. Jika kedua profil memiliki pengajuan yang sama-sama menunggu pemeriksaan, sistem mempertahankan satu pengajuan aktif dan mencatat duplikatnya di riwayat.</span>
         </div>
 
         <div class="dk-modal-foot">
             <button type="button" class="dk-btn-batal" id="dk-modal-batal">Batal</button>
-            <button type="button" class="dk-btn-gabung" id="dk-modal-gabung">Gabungkan</button>
+            <button type="button" class="dk-btn-gabung" id="dk-modal-gabung">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>
+                <span id="dk-modal-gabung-label">Gabungkan</span>
+            </button>
         </div>
     </div>
 </div>
@@ -756,44 +841,204 @@
     tabKonf.addEventListener('click', () => pilihTab('perlu_dikonfirmasi'));
 
     // ---------- Modal "Gabungkan Profil Duplikat" ----------
-    const overlay     = document.getElementById('dk-modal-overlay');
-    const btnBuka      = document.getElementById('dk-gabung');
-    const btnTutup     = document.getElementById('dk-modal-close');
-    const btnBatal     = document.getElementById('dk-modal-batal');
-    const btnGabung    = document.getElementById('dk-modal-gabung');
-    const inputUtama   = document.getElementById('dk-profil-utama');
-    const inputGabung  = document.getElementById('dk-profil-gabung');
+    const overlay    = document.getElementById('dk-modal-overlay');
+    const btnBuka    = document.getElementById('dk-gabung');
+    const btnTutup   = document.getElementById('dk-modal-close');
+    const btnBatal   = document.getElementById('dk-modal-batal');
+    const btnGabung  = document.getElementById('dk-modal-gabung');
+    const lblGabung  = document.getElementById('dk-modal-gabung-label');
+    const btnSwap    = document.getElementById('dk-merge-swap');
+    const boxRingkas = document.getElementById('dk-merge-sum');
+    const boxError   = document.getElementById('dk-merge-error');
+    @php
+        $daftarKonseli = $konseli->map(function ($k) {
+            return ['id' => $k['id'], 'nama' => $k['nama'], 'email' => $k['email'], 'jenis' => $k['jenis'] ?? ''];
+        })->values();
+    @endphp
+    const daftarKonseli = @json($daftarKonseli);
+    const mergeUrl = @json(route('admin.data-konseli.merge'));
+
+    const ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+    let konfirmasi = false;
+
+    const escM = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const inisial = nama => nama.trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+    function sorot(teks, kata) {
+        const aman = escM(teks);
+        if (!kata) return aman;
+        const re = new RegExp('(' + escM(kata).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
+        return aman.replace(re, '<mark>$1</mark>');
+    }
+    function barisProfil(k, kata) {
+        return '<div class="dk-avatar">' + escM(inisial(k.nama)) + '</div>' +
+            '<div class="dk-pick-text"><div class="dk-pick-name">' + sorot(k.nama, kata) + '</div>' +
+            '<div class="dk-pick-mail">' + sorot(k.email, kata) + '</div></div>' +
+            (k.jenis ? '<span class="dk-pick-tag">' + escM(k.jenis) + '</span>' : '');
+    }
+
+    // Satu pencari profil: ketik -> daftar hasil -> pilih -> kartu terpilih
+    function buatPicker(root, idLain) {
+        const input = root.querySelector('input');
+        const list  = root.querySelector('.dk-pick-list');
+        const box   = root.querySelector('.dk-pick-box');
+        const kartu = root.querySelector('.dk-pick-selected');
+        let pilihan = null, hasil = [], aktif = -1;
+
+        function tutupList() { list.hidden = true; input.setAttribute('aria-expanded', 'false'); aktif = -1; }
+
+        function render() {
+            const kata = input.value.trim();
+            const lain = idLain();
+            const t = kata.toLowerCase();
+            hasil = daftarKonseli
+                .filter(k => k.id !== lain && (!t || (k.nama + ' ' + k.email).toLowerCase().includes(t)))
+                .slice(0, 30);
+            aktif = hasil.length ? 0 : -1;
+            list.innerHTML = hasil.length
+                ? hasil.map((k, i) => '<li class="dk-pick-item' + (i === aktif ? ' is-active' : '') + '" role="option" data-i="' + i + '">' + barisProfil(k, kata) + '</li>').join('')
+                : '<li class="dk-pick-empty">Tidak ada konseli yang cocok' + (kata ? ' dengan “' + escM(kata) + '”' : '') + '.</li>';
+            list.hidden = false;
+            input.setAttribute('aria-expanded', 'true');
+        }
+
+        function tandai(i) {
+            const items = list.querySelectorAll('.dk-pick-item');
+            if (!items.length) return;
+            aktif = (i + items.length) % items.length;
+            items.forEach((el, n) => el.classList.toggle('is-active', n === aktif));
+            items[aktif].scrollIntoView({ block: 'nearest' });
+        }
+
+        function set(k) {
+            pilihan = k;
+            tutupList();
+            if (k) {
+                kartu.innerHTML = barisProfil(k, '') + '<button type="button" class="dk-pick-clear" aria-label="Ganti profil">' + ICON_X + '</button>';
+                kartu.hidden = false; box.hidden = true;
+            } else {
+                kartu.hidden = true; box.hidden = false; input.value = '';
+            }
+            onBerubah();
+        }
+
+        input.addEventListener('focus', render);
+        input.addEventListener('input', render);
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowDown') { e.preventDefault(); list.hidden ? render() : tandai(aktif + 1); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); tandai(aktif - 1); }
+            else if (e.key === 'Enter') { e.preventDefault(); if (!list.hidden && hasil[aktif]) set(hasil[aktif]); }
+            else if (e.key === 'Escape' && !list.hidden) { e.stopPropagation(); tutupList(); }
+        });
+        list.addEventListener('mousedown', function (e) {
+            const li = e.target.closest('.dk-pick-item');
+            if (li) { e.preventDefault(); set(hasil[+li.dataset.i]); }
+        });
+        input.addEventListener('blur', tutupList);
+        kartu.addEventListener('click', function (e) {
+            if (e.target.closest('.dk-pick-clear')) { set(null); input.focus(); }
+        });
+
+        return { get: () => pilihan, set: set };
+    }
+
+    const pickUtama  = buatPicker(document.querySelector('[data-picker="utama"]'),  () => pickGabung && pickGabung.get() && pickGabung.get().id);
+    const pickGabung = buatPicker(document.querySelector('[data-picker="gabung"]'), () => pickUtama.get() && pickUtama.get().id);
+
+    function resetKonfirmasi() {
+        konfirmasi = false;
+        btnGabung.classList.remove('is-danger');
+        lblGabung.textContent = 'Gabungkan';
+        btnBatal.textContent = 'Batal';
+    }
+
+    function onBerubah() {
+        resetKonfirmasi();
+        boxError.hidden = true;
+        const u = pickUtama.get(), g = pickGabung.get();
+        // Tombol tetap terlihat; jika profil belum dipilih, pesan validasi
+        // ditampilkan saat Admin menekannya.
+        btnGabung.disabled = false;
+        boxRingkas.classList.remove('is-danger');
+        if (u && g) {
+            boxRingkas.innerHTML = 'Profil <strong>' + escM(g.nama) + '</strong> (' + escM(g.email) + ') akan digabung ke <strong>' + escM(u.nama) + '</strong> (' + escM(u.email) + ').';
+            boxRingkas.hidden = false;
+        } else {
+            boxRingkas.hidden = true;
+        }
+    }
 
     function bukaModal() {
         overlay.classList.add('is-open');
-        inputUtama.value = '';
-        inputGabung.value = '';
-        inputUtama.focus();
+        pickUtama.set(null);
+        pickGabung.set(null);
+        document.getElementById('dk-utama-input').focus();
     }
-
-    function tutupModal() {
-        overlay.classList.remove('is-open');
-    }
+    function tutupModal() { overlay.classList.remove('is-open'); }
 
     btnBuka.addEventListener('click', bukaModal);
     btnTutup.addEventListener('click', tutupModal);
-    btnBatal.addEventListener('click', tutupModal);
-    overlay.addEventListener('click', function (e) {
-        if (e.target === overlay) tutupModal();
-    });
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) tutupModal(); });
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && overlay.classList.contains('is-open')) tutupModal();
     });
 
-    // Stub aksi — belum terhubung ke backend.
+    btnSwap.addEventListener('click', function () {
+        const u = pickUtama.get(), g = pickGabung.get();
+        pickUtama.set(null); pickGabung.set(null);
+        if (g) pickUtama.set(g);
+        if (u) pickGabung.set(u);
+    });
+
+    // Batal berubah jadi "Kembali" saat konfirmasi akhir
+    btnBatal.addEventListener('click', function () {
+        if (konfirmasi) { onBerubah(); } else { tutupModal(); }
+    });
+
     btnGabung.addEventListener('click', function () {
-        alert('Fitur gabungkan profil akan segera terhubung ke backend.');
-        tutupModal();
+        const utama = pickUtama.get(), gabung = pickGabung.get();
+        if (!utama || !gabung) {
+            boxError.textContent = 'Pilih Profil Utama dan Profil yang Akan Digabung terlebih dahulu.';
+            boxError.hidden = false;
+            return;
+        }
+        if (utama.id === gabung.id) {
+            boxError.textContent = 'Profil utama dan profil duplikat harus berbeda.';
+            boxError.hidden = false;
+            return;
+        }
+        if (!konfirmasi) {
+            konfirmasi = true;
+            boxRingkas.classList.add('is-danger');
+            boxRingkas.innerHTML = 'Profil <strong>' + escM(gabung.nama) + '</strong> akan <strong>dihapus</strong> dan seluruh pengajuannya dipindahkan ke <strong>' + escM(utama.nama) + '</strong>. Tindakan ini tidak dapat dibatalkan.';
+            btnGabung.classList.add('is-danger');
+            lblGabung.textContent = 'Ya, Gabungkan';
+            btnBatal.textContent = 'Kembali';
+            return;
+        }
+        const form = document.createElement('form');
+        form.method = 'POST'; form.action = mergeUrl;
+        form.innerHTML = '<input type="hidden" name="_token" value="{{ csrf_token() }}">' +
+            '<input type="hidden" name="profil_utama_id" value="' + escM(utama.id) + '">' +
+            '<input type="hidden" name="profil_gabung_id" value="' + escM(gabung.id) + '">';
+        document.body.appendChild(form);
+        form.submit();
     });
 
     document.querySelectorAll('[data-aksi-konfirmasi]').forEach(function (btn) {
         btn.addEventListener('click', function () {
-            alert('Aksi konfirmasi duplikat akan segera terhubung ke backend.');
+            const utama = daftarKonseli.find(k => String(k.id) === btn.dataset.utamaId);
+            const kandidat = daftarKonseli.find(k => String(k.id) === btn.dataset.kandidatId);
+            if (!utama || !kandidat) return;
+            if (btn.dataset.aksiKonfirmasi === 'gabung') {
+                pickUtama.set(utama); pickGabung.set(kandidat);
+                document.getElementById('dk-tab-semua').click();
+                bukaModal();
+                pickUtama.set(utama); pickGabung.set(kandidat);
+            } else if (confirm('Tandai kedua profil sebagai bukan orang yang sama?')) {
+                const form = document.createElement('form'); form.method = 'POST'; form.action = @json(route('admin.data-konseli.duplicate-ignore'));
+                form.innerHTML = '<input type="hidden" name="_token" value="{{ csrf_token() }}"><input type="hidden" name="profil_utama_id" value="' + btn.dataset.utamaId + '"><input type="hidden" name="profil_gabung_id" value="' + btn.dataset.kandidatId + '">';
+                document.body.appendChild(form); form.submit();
+            }
         });
     });
 })();
