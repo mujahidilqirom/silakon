@@ -380,16 +380,22 @@
         document.getElementById('ckHasil').addEventListener('change', perbaruiTombolSelesai);
         perbaruiTombolSelesai();
 
+        var sedangMenyimpan = false;
         async function simpan(selesai) {
-            var response = await fetch(endpoint, { method:'POST', headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrf}, body:JSON.stringify({catatan:catatan.value, hasil:document.getElementById('ckHasil').value, selesai:selesai}) });
+            if (sedangMenyimpan) return;
+            sedangMenyimpan = true;
+            tombolSelesai.disabled = true;
+            tombolSelesai.classList.add('is-loading');
+            var url = endpoint + '?jadwal_id=' + encodeURIComponent(@json($item['jadwal_id'] ?? ''));
+            var response = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrf}, body:JSON.stringify({catatan:catatan.value, hasil:document.getElementById('ckHasil').value, selesai:selesai, jadwal_id:@json($item['jadwal_id'] ?? null)}) });
             var body = await response.json().catch(function () { return {}; });
-            if (!response.ok) throw new Error(body.message || 'Gagal menyimpan catatan');
+            if (!response.ok) { sedangMenyimpan = false; perbaruiTombolSelesai(); throw new Error(body.message || 'Gagal menyimpan catatan'); }
             if (selesai) {
                 alert('Konseling berhasil diselesaikan. Catatan dan hasil sudah tersimpan.');
                 window.location.reload();
-            }
+            } else { sedangMenyimpan = false; perbaruiTombolSelesai(); }
         }
-        tombolSelesai.addEventListener('click', function () { simpan(true).catch(function (e) { alert(e.message || 'Catatan gagal disimpan.'); }); });
+        tombolSelesai.addEventListener('click', function () { simpan(true).catch(function (e) { sedangMenyimpan = false; perbaruiTombolSelesai(); alert(e.message || 'Catatan gagal disimpan.'); }); });
         tombolDarurat.addEventListener('click', async function () {
             if (!confirm('Tandai pengajuan ini sebagai kasus darurat untuk Admin dan Koordinator?')) return;
             try {

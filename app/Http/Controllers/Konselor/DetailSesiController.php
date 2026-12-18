@@ -57,6 +57,7 @@ class DetailSesiController extends Controller
             $identity = ($display['subjek'] === 'Mahasiswa' ? 'Mahasiswa' : 'Wali Mahasiswa') . ' · ' . ($display['nim'] !== '-' ? $display['nim'] : 'Tanpa NIM');
         }
         $item = [
+            'jadwal_id' => $jadwal->id,
             'nama' => $display['nama'], 'jenis_konseli' => $display['jenis'], 'identitas' => $identity,
             'telepon' => $display['telepon'], 'email' => $display['email'],
             'subjek_konseling' => $display['subjek'], 'wali_nama' => $display['wali_nama'],

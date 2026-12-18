@@ -279,7 +279,10 @@ class KasusController extends Controller
             abort(422, 'Sesi belum berada pada status yang dapat dicatat.');
         }
         if ($jadwal->status === 'selesai') {
-            abort(422, 'Sesi ini sudah selesai dan catatan tidak dapat diubah lagi.');
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Sesi ini sudah selesai dan tidak diproses ulang.'], 200);
+            }
+            return back()->with('sukses', 'Sesi ini sudah selesai dan tidak diproses ulang.');
         }
         if ($request->boolean('selesai') && (! trim((string) $request->input('catatan')) || ! trim((string) $request->input('hasil')))) {
             abort(422, 'Catatan konseling dan hasil konseling wajib diisi sebelum sesi diselesaikan.');
