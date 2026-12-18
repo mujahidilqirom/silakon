@@ -27,6 +27,14 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'Sesi telah berakhir. Silakan masuk kembali.'], 419);
             }
+            // Pengajuan konseling bersifat publik. Jika tab dibiarkan terlalu
+            // lama atau session berganti di tab/browser lain, kembalikan ke
+            // formulir agar draft localStorage dapat dipulihkan, bukan
+            // menampilkan halaman "Page Expired".
+            if ($request->is('konseling') || $request->is('konseling/*')) {
+                return redirect()->route('konseling.create')
+                    ->withErrors(['session' => 'Sesi formulir berakhir. Data isian yang tersimpan di browser dapat dilanjutkan kembali.']);
+            }
             return redirect()->route('login')->withErrors(['session' => 'Sesi telah berakhir. Silakan masuk kembali.']);
         });
     })->create();

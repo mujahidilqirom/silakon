@@ -648,6 +648,7 @@ class AdminPendaftaranController extends Controller
             'metode' => ['nullable', 'string', 'max:40'], 'lokasi' => ['nullable', 'string', 'max:150'], 'catatan' => ['nullable', 'string', 'max:1000'],
         ]);
         $pengajuan = Pengajuan::findOrFail($data['pengajuan_id']);
+        $isSesiLanjutan = $pengajuan->status === 'sesi_lanjutan';
         $konselor = \App\Models\User::where('id', $data['konselor_id'])->where('role', 'konselor')->where('is_active', true)->firstOrFail();
         $jadwalLama = JadwalKonseling::where('pengajuan_id', $pengajuan->id)->whereNotIn('status', ['dibatalkan', 'tidak_hadir'])->first();
         $bentrok = JadwalKonseling::where('konselor_id', $konselor->id)
@@ -659,6 +660,9 @@ class AdminPendaftaranController extends Controller
             ->exists();
         abort_if($bentrok, 422, 'Konselor sudah memiliki jadwal pada waktu tersebut.');
         $jadwal = DB::transaction(function () use ($data, $pengajuan, $konselor, $request) {
+            // Kunci pengajuan selama proses penjadwalan agar dua klik/request
+            // bersamaan tidak membuat dua jadwal untuk tiket yang sama.
+            $pengajuan = Pengajuan::whereKey($pengajuan->id)->lockForUpdate()->firstOrFail();
             $penugasan = PenugasanKonseling::updateOrCreate(
                 ['pengajuan_id' => $pengajuan->id, 'konselor_id' => $konselor->id],
                 ['ditugaskan_oleh' => $request->user()->id, 'status' => 'aktif']
@@ -686,9 +690,15 @@ class AdminPendaftaranController extends Controller
             return $jadwal;
         });
         $isReschedule = (bool) $jadwalLama;
-        $this->audit($isReschedule ? 'Ubah Jadwal Konseling' : 'Buat Jadwal Konseling', ($isReschedule ? 'Mengubah' : 'Menetapkan').' jadwal untuk pengajuan '.$pengajuan->kode_pengajuan.' pada '.$data['tanggal'].' '.$data['mulai'].'-'.$data['selesai'].' bersama '.$konselor->name.'.');
+        $jenisJadwal = $isReschedule ? 'reschedule' : ($isSesiLanjutan ? 'sesi_lanjutan' : 'baru');
+        $judulTelegram = match ($jenisJadwal) {
+            'reschedule' => "🔄 Reschedule jadwal konseling SILAKON\n\n",
+            'sesi_lanjutan' => "🔁 Jadwal Sesi Lanjutan SILAKON\n\n",
+            default => "📅 Jadwal konseling SILAKON\n\n",
+        };
+        $this->audit($jenisJadwal === 'reschedule' ? 'Ubah Jadwal Konseling' : ($isSesiLanjutan ? 'Buat Jadwal Sesi Lanjutan' : 'Buat Jadwal Konseling'), ($isReschedule ? 'Mengubah' : 'Menetapkan').' jadwal untuk pengajuan '.$pengajuan->kode_pengajuan.' pada '.$data['tanggal'].' '.$data['mulai'].'-'.$data['selesai'].' bersama '.$konselor->name.'.');
         app(TelegramNotifier::class)->sendTo($konselor,
-            ($isReschedule ? "🔄 Reschedule jadwal konseling SILAKON\n\n" : "📅 Jadwal konseling SILAKON\n\n").
+            $judulTelegram.
             "Kode: {$pengajuan->kode_pengajuan}\n".
             "Konseli: ".$this->maskNama($pengajuan->konseli?->nama ?: 'Konseli')."\n".
             "Tanggal: ".Carbon::parse($data['tanggal'])->translatedFormat('d F Y')."\n".
@@ -698,9 +708,19 @@ class AdminPendaftaranController extends Controller
         );
         if ($pengajuan->email) {
             try {
-                InteractiveMail::send($pengajuan->email, $isReschedule ? 'Perubahan Jadwal Konseling Anda' : 'Jadwal Konseling Anda Telah Disiapkan', [
+                $judulEmail = match ($jenisJadwal) {
+                    'reschedule' => 'Perubahan Jadwal Konseling Anda',
+                    'sesi_lanjutan' => 'Jadwal Sesi Lanjutan Konseling Anda',
+                    default => 'Jadwal Konseling Anda Telah Disiapkan',
+                };
+                $pesanEmail = match ($jenisJadwal) {
+                    'reschedule' => 'Jadwal konseling Anda telah diperbarui oleh Admin. Mohon gunakan waktu dan lokasi terbaru di bawah ini.',
+                    'sesi_lanjutan' => 'Sesi lanjutan konseling Anda telah dijadwalkan. Tiket konseling tetap sama dan detail sesi terbaru tersedia di bawah ini.',
+                    default => 'Waktu untuk berbicara telah disiapkan. Datanglah dengan tenang—tidak perlu menyiapkan kata-kata yang sempurna. Cukup hadir dan ceritakan apa yang Anda rasakan.',
+                };
+                InteractiveMail::send($pengajuan->email, $judulEmail, [
                     'greeting' => 'Halo, '.($pengajuan->konseli?->nama ?: 'Konseli'),
-                    'message' => $isReschedule ? 'Jadwal konseling Anda telah diperbarui oleh Admin. Mohon gunakan waktu dan lokasi terbaru di bawah ini.' : 'Waktu untuk berbicara telah disiapkan. Datanglah dengan tenang—tidak perlu menyiapkan kata-kata yang sempurna. Cukup hadir dan ceritakan apa yang Anda rasakan.',
+                    'message' => $pesanEmail,
                     'status' => 'Terjadwal',
                     'details' => ['Kode pengajuan' => $pengajuan->kode_pengajuan, 'Tanggal' => Carbon::parse($data['tanggal'])->translatedFormat('d F Y'), 'Waktu' => $data['mulai'].'–'.$data['selesai'].' WIB', 'Lokasi' => ($data['lokasi'] ?: $data['metode'] ?: '-')],
                     'actionUrl' => route('cek-status.hasil', ['kode' => $pengajuan->kode_pengajuan, 'email' => $pengajuan->email]),

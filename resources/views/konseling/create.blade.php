@@ -986,6 +986,13 @@
     let sending = false;
     let cooldownTimer = null;
 
+    function resetVerificationState() {
+        lastAttemptEmail = '';
+        if (codeInput) codeInput.value = '';
+        if (verifyEmail) verifyEmail.textContent = konseliEmail() || 'email Anda';
+        setStatus('Identitas berubah. Kode verifikasi akan dikirim ulang untuk email terbaru.', '');
+    }
+
     function konseliEmail() {
         const type = form.querySelector('[name="jenis_konseli"]:checked');
         const waliSubject = form.querySelector('[name="wali_subjek_konseling"]:checked')?.value;
@@ -1045,7 +1052,7 @@
                 headers: {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json',
-                    'X-CSRF-TOKEN': CSRF_TOKEN,
+                    'X-CSRF-TOKEN': form.querySelector('input[name="_token"]')?.value || CSRF_TOKEN,
                     'X-Requested-With': 'XMLHttpRequest',
                 },
                 body: JSON.stringify({ email }),
@@ -1157,8 +1164,14 @@
             otpParts.forEach((el) => { el.hidden = isStudent; });
             if (otpInput) { otpInput.disabled = isStudent; otpInput.required = !isStudent; }
         }
+        if (e.target.matches('[name="jenis_konseli"], [name$="_email"]')) {
+            resetVerificationState();
+        }
     });
-    form.addEventListener('input', saveDraft);
+    form.addEventListener('input', (e) => {
+        if (e.target.matches('[name$="_email"]')) resetVerificationState();
+        saveDraft();
+    });
     form.addEventListener('submit', () => {
         try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
     });

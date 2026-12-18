@@ -1325,6 +1325,11 @@
 
     function closeModal(){
         modal.classList.remove('show');
+        sedangMenyimpanJadwal = false;
+        if (tombolSimpanJadwal) {
+            tombolSimpanJadwal.disabled = false;
+            tombolSimpanJadwal.textContent = 'Simpan Jadwal';
+        }
         editRow = null;
         selected = null;
         slotCtx = null;
@@ -1404,8 +1409,11 @@
         });
     });
 
+    let sedangMenyimpanJadwal = false;
+    const tombolSimpanJadwal = form.querySelector('button[type="submit"]');
     form.addEventListener('submit', async e => {
         e.preventDefault();
+        if (sedangMenyimpanJadwal) return;
 
         const data = {
             konseli: selected ? selected.nama : '',
@@ -1435,6 +1443,11 @@
             showToast('Data pengajuan tidak ditemukan. Silakan pilih konseli dari daftar.');
             return;
         }
+        sedangMenyimpanJadwal = true;
+        if (tombolSimpanJadwal) {
+            tombolSimpanJadwal.disabled = true;
+            tombolSimpanJadwal.textContent = 'Menyimpan…';
+        }
         let savedSchedule = null;
         try {
             const response = await fetch(scheduleStoreUrl, {
@@ -1455,6 +1468,11 @@
             if (!response.ok) throw new Error(responseBody.message || 'Gagal menyimpan jadwal');
             savedSchedule = responseBody;
         } catch (error) {
+            sedangMenyimpanJadwal = false;
+            if (tombolSimpanJadwal) {
+                tombolSimpanJadwal.disabled = false;
+                tombolSimpanJadwal.textContent = 'Simpan Jadwal';
+            }
             showToast(error.message || 'Jadwal belum tersimpan ke database. Periksa konselor dan waktu yang dipilih.');
             return;
         }
